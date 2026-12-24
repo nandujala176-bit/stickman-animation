@@ -1,0 +1,176 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D Stickman Studio</title>
+<style>
+body {
+  margin:0;
+  background:#101522;
+  color:white;
+  font-family:Arial,sans-serif;
+  text-align:center;
+}
+h2 { padding:12px; }
+#scene {
+  width:100%;
+  height:65vh;
+  min-height:350px;
+  display:block;
+}
+button {
+  padding:12px;
+  margin:5px;
+  border:0;
+  border-radius:8px;
+  background:#315b9d;
+  color:white;
+}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+
+<h2>3D Stickman Studio</h2>
+<div id="scene"></div>
+
+<button onclick="move(-0.3)">Left</button>
+<button onclick="move(0.3)">Right</button>
+<button onclick="jump()">Jump</button>
+<button onclick="reset()">Reset</button>
+
+<script type="module">
+import * as THREE from "three";
+
+const host = document.getElementById("scene");
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdcecff);
+
+const camera = new THREE.PerspectiveCamera(
+  45, host.clientWidth / host.clientHeight, 0.1, 100
+);
+camera.position.set(4,3,7);
+camera.lookAt(0,1,0);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(host.clientWidth,host.clientHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+host.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x667788,2));
+
+const light = new THREE.DirectionalLight(0xffffff,2);
+light.position.set(3,6,4);
+scene.add(light);
+
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(30,30),
+  new THREE.MeshStandardMaterial({color:0x9bb98b})
+);
+floor.rotation.x=-Math.PI/2;
+scene.add(floor);
+
+const black = new THREE.MeshStandardMaterial({color:0x172033});
+
+const stickman = new THREE.Group();
+scene.add(stickman);
+
+function sphere(x,y,z,r) {
+  const m=new THREE.Mesh(
+    new THREE.SphereGeometry(r,20,16),black
+  );
+  m.position.set(x,y,z);
+  stickman.add(m);
+  return m;
+}
+
+function limb(a,b,r=0.055) {
+  const A=new THREE.Vector3(...a);
+  const B=new THREE.Vector3(...b);
+  const d=new THREE.Vector3().subVectors(B,A);
+
+  const m=new THREE.Mesh(
+    new THREE.CylinderGeometry(r,r,d.length(),12),black
+  );
+
+  m.position.copy(A).add(B).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0,1,0),d.normalize()
+  );
+  stickman.add(m);
+  return m;
+}
+
+sphere(0,2.2,0,0.25);
+limb([0,1.95,0],[0,1.05,0],0.075);
+limb([0,1.75,0],[-0.42,1.25,0]);
+limb([0,1.75,0],[0.42,1.25,0]);
+
+const leftLeg=limb([0,1.05,0],[-0.25,0.15,0]);
+const rightLeg=limb([0,1.05,0],[0.25,0.15,0]);
+
+let velocity=0;
+let vertical=0;
+let phase=0;
+
+window.move=(amount)=>{
+  velocity+=amount;
+};
+
+window.jump=()=>{
+  if(stickman.position.y===0) vertical=4;
+};
+
+window.reset=()=>{
+  stickman.position.set(0,0,0);
+  velocity=0;
+  vertical=0;
+};
+
+function animate(){
+  requestAnimationFrame(animate);
+
+  const dt=1/60;
+  phase+=dt*5;
+
+  stickman.position.x+=velocity;
+  velocity*=0.88;
+
+  stickman.position.x=THREE.MathUtils.clamp(
+    stickman.position.x,-3,3
+  );
+
+  vertical-=9.8*dt;
+  stickman.position.y=Math.max(
+    0,stickman.position.y+vertical*dt
+  );
+
+  if(stickman.position.y===0) vertical=0;
+
+  leftLeg.rotation.z=Math.sin(phase)*0.35;
+  rightLeg.rotation.z=-Math.sin(phase)*0.35;
+
+  renderer.render(scene,camera);
+}
+
+new ResizeObserver(()=>{
+  const w=host.clientWidth;
+  const h=host.clientHeight;
+  camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w,h);
+}).observe(host);
+
+animate();
+</script>
+</body>
+</html>
